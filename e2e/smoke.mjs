@@ -108,7 +108,12 @@ for (const [name, opts] of [
   for (const v of axe.violations.filter((x) => ['serious', 'critical'].includes(x.impact))) {
     failures.push(`${tag} axe ${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('; ')}`);
   }
-  check(errors.length === 0, `${tag} console errors: ${errors.join(' | ')}`);
+  // If the live schema is unreachable the browser logs the failed request itself; the page then
+  // falls back to its bundled copy, which is what the schema note above reports.
+  const schemaDown = schemaNote.startsWith('Could not load the live schema');
+  const real = errors.filter((m) => !(schemaDown && (m.includes('automation-recipe-v1.json') || m.includes('Failed to load resource'))));
+  if (schemaDown) console.log(`::warning::${tag} live schema unavailable; tested with the bundled copy`);
+  check(real.length === 0, `${tag} console errors: ${real.join(' | ')}`);
   await page.screenshot({ path: `screenshot-${name.replace(' ', '-')}.png`, fullPage: false });
   await ctx.close();
   console.log(`${tag} done`);

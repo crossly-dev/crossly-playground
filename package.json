@@ -6,8 +6,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test test/",
-    "test:online": "ONLINE=1 node --test test/"
+    "test": "node --test test/*.test.mjs",
+    "test:online": "ONLINE=1 node --test test/*.test.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1"
