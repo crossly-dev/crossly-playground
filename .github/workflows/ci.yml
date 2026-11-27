@@ -1,0 +1,44 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1' # weekly: catches drift in the live schema, discovery document and scopes
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Fetch the public recipe corpus
+        run: git clone --depth 1 https://github.com/crossly-dev/crossly-recipes recipes-corpus || echo "crossly-recipes not reachable; that test is skipped"
+      - name: Unit tests (webhook vectors, tokens, PKCE, recipe validator vs Ajv, page wiring) + live drift checks
+        run: npm test
+        env:
+          ONLINE: '1'
+          RECIPES_DIR: recipes-corpus
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sh scripts/build-site.sh
+      - run: npm install --no-audit --no-fund --no-save playwright@1 @axe-core/playwright@4
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke test the built site in Chromium (phone + desktop, light + dark, axe)
+        run: node e2e/smoke.mjs _site
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshot-*.png
+          if-no-files-found: ignore

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://crossly.net; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Browser-only tools for building on the Crossly API: verify and generate webhook signatures, inspect tokens, validate automation recipes and build OAuth PKCE authorize URLs.">
+  <title>Crossly Playground</title>
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the tools</a>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./"><img src="icon.png" alt="" width="28" height="28"> Crossly Playground</a>
+      <button type="button" id="theme-toggle" class="ghost" aria-pressed="false">Theme: system</button>
+    </div>
+    <nav class="wrap" aria-label="Tools">
+      <ul class="tabs">
+        <li><a href="#verify">Verify a webhook</a></li>
+        <li><a href="#sign">Sign a webhook</a></li>
+        <li><a href="#token">Inspect a token</a></li>
+        <li><a href="#recipe">Validate a recipe</a></li>
+        <li><a href="#oauth">OAuth + PKCE</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main" class="wrap">
+    <p class="privacy" role="note"><strong>Everything runs in your browser.</strong> Secrets, tokens and bodies you paste here are never sent anywhere, stored, or logged. The only network request this page makes on its own is for Crossly’s public recipe schema. The <a href="https://github.com/crossly-dev/crossly-playground">source</a> is short: read it.</p>
+
+    <section id="verify" aria-labelledby="verify-h" class="card">
+      <h2 id="verify-h">Verify a webhook delivery</h2>
+      <p class="lede">Paste a delivery exactly as received. You get the verdict and why, using the same checks as <code>@crossly/sdk</code>’s <code>verifyWebhook</code>: HMAC-SHA256 over <code>t.rawBody</code>, constant-time comparison, then the timestamp tolerance.</p>
+      <div class="field">
+        <label for="wh-body">Raw body</label>
+        <textarea id="wh-body" rows="7" spellcheck="false" autocomplete="off" placeholder='{"id":"evt_…","type":"order.created","created":…,"data":{…}}'></textarea>
+        <p class="help">The exact bytes, before any JSON parsing. A changed space or a trailing newline breaks the signature.</p>
+      </div>
+      <div class="field">
+        <label for="wh-header"><code>Crossly-Signature</code> header</label>
+        <input id="wh-header" type="text" spellcheck="false" autocomplete="off" placeholder="t=1764201600,v1=5f2b…">
+      </div>
+      <div class="field">
+        <label for="wh-secret">Signing secret</label>
+        <div class="with-button">
+          <input id="wh-secret" type="password" spellcheck="false" autocomplete="off">
+          <button type="button" class="ghost" data-reveal="wh-secret" aria-pressed="false">Show</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="wh-tolerance">Tolerance (seconds)</label>
+          <input id="wh-tolerance" type="number" min="0" step="1" value="300" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="wh-now">Check as of (unix seconds)</label>
+          <input id="wh-now" type="number" step="1" inputmode="numeric" placeholder="now">
+          <p class="help">Leave empty for now. Set it to replay an old capture.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="wh-verify" class="primary">Verify</button>
+        <button type="button" id="wh-example" class="ghost">Load a signed example</button>
+      </div>
+      <div id="wh-result" class="result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="sign" aria-labelledby="sign-h" class="card">
+      <h2 id="sign-h">Sign a test delivery</h2>
+      <p class="lede">Produce a <code>Crossly-Signature</code> for any body, to test your own receiver locally. To have Crossly itself send one, use <code>POST /v1/webhooks/{id}/test</code>.</p>
+      <div class="field">
+        <label for="sg-body">Body</label>
+        <textarea id="sg-body" rows="6" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="field">
+        <label for="sg-secret">Signing secret</label>
+        <div class="with-button">
+          <input id="sg-secret" type="password" spellcheck="false" autocomplete="off">
+          <button type="button" class="ghost" data-reveal="sg-secret" aria-pressed="false">Show</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="sg-t">Timestamp t (unix seconds)</label>
+          <input id="sg-t" type="number" step="1" inputmode="numeric" placeholder="now">
+        </div>
+        <div class="field">
+          <label for="sg-url">Your receiver URL (for the curl command)</label>
+          <input id="sg-url" type="url" spellcheck="false" value="http://localhost:3000/webhooks/crossly">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="sg-run" class="primary">Sign</button>
+      </div>
+      <div id="sg-result" class="result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="token" aria-labelledby="token-h" class="card">
+      <h2 id="token-h">What is this token?</h2>
+      <p class="lede">Identifies a Crossly credential by its shape and says where it may be used. <strong>The token never leaves this page:</strong> nothing is sent to Crossly or anywhere else, so this cannot tell you whether a token is still valid. A JWT is decoded locally and its signature is not checked.</p>
+      <div class="field">
+        <label for="tk-input">Token</label>
+        <textarea id="tk-input" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="crossly_pat_…, crossly_pk_…, eyJ…"></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" id="tk-clear" class="ghost">Clear</button>
+      </div>
+      <div id="tk-result" class="result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="recipe" aria-labelledby="recipe-h" class="card">
+      <h2 id="recipe-h">Validate an automation recipe</h2>
+      <p class="lede">Checks a recipe, or a bundle <code>{ "schemaVersion": 1, "recipes": [ … ] }</code>, against the published schema <a href="https://crossly.net/schemas/automation-recipe-v1.json"><code>automation-recipe-v1.json</code></a>.</p>
+      <p id="rc-schema" class="help">Loading the schema…</p>
+      <div class="field">
+        <label for="rc-input">Recipe JSON</label>
+        <textarea id="rc-input" rows="12" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="actions">
+        <button type="button" id="rc-validate" class="primary">Validate</button>
+        <button type="button" id="rc-example" class="ghost">Load an example</button>
+      </div>
+      <div id="rc-result" class="result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="oauth" aria-labelledby="oauth-h" class="card">
+      <h2 id="oauth-h">OAuth authorize URL with PKCE</h2>
+      <p class="lede">Builds the authorization-code request for Crossly’s authorization server (<code>https://crossly.net/atlas</code>): a fresh <code>code_verifier</code>, its S256 <code>code_challenge</code>, a <code>state</code>, and the token exchange to run after the redirect. Register your app first under Settings → API &amp; webhooks → OAuth apps.</p>
+      <div class="row">
+        <div class="field">
+          <label for="oa-client">client_id</label>
+          <input id="oa-client" type="text" spellcheck="false" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="oa-redirect">redirect_uri</label>
+          <input id="oa-redirect" type="url" spellcheck="false" autocomplete="off" placeholder="https://app.example/callback">
+        </div>
+      </div>
+      <fieldset class="scopes">
+        <legend>Scopes</legend>
+        <p class="help"><code>openid</code> is always included. Ask for the least you need: people read the consent screen.</p>
+        <div class="field">
+          <label for="oa-filter">Filter scopes</label>
+          <input id="oa-filter" type="search" spellcheck="false" autocomplete="off" placeholder="orders, listings, buyer:cart…">
+        </div>
+        <div class="scope-groups">
+          <div><h3 id="oa-seller-h">Seller API</h3><ul id="oa-seller" class="scope-list" aria-labelledby="oa-seller-h"></ul></div>
+          <div><h3 id="oa-buyer-h">Buyer API</h3><ul id="oa-buyer" class="scope-list" aria-labelledby="oa-buyer-h"></ul></div>
+        </div>
+      </fieldset>
+      <div class="checks">
+        <label><input id="oa-offline" type="checkbox" checked> <code>offline_access</code> (get a refresh token)</label>
+        <label><input id="oa-confidential" type="checkbox"> Confidential app (has a client secret)</label>
+      </div>
+      <div class="actions">
+        <button type="button" id="oa-generate" class="primary">Build URL</button>
+      </div>
+      <div id="oa-result" class="result" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Docs: <a href="https://crossly.net/docs/api-webhooks">Webhooks</a> · <a href="https://crossly.net/docs/api-authentication">Authentication</a> · <a href="https://crossly.net/docs/api-scopes">Scopes</a> · <a href="https://github.com/crossly-dev/crossly-recipes">Recipes</a>. MIT licensed, <a href="https://github.com/crossly-dev/crossly-playground">source on GitHub</a>.</p>
+  </footer>
+</body>
+</html>
