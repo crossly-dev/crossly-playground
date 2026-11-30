@@ -50,6 +50,12 @@ gh attestation verify crossly-playground-site-v0.1.0.zip -R crossly-dev/crossly-
 - [crossly-vscode](https://github.com/crossly-dev/crossly-vscode): recipe schema, snippets and validation in VS Code
 - Docs: [webhooks](https://crossly.net/docs/api-webhooks), [authentication](https://crossly.net/docs/api-authentication), [scopes](https://crossly.net/docs/api-scopes)
 
+## Links
+
+- [Crossly](https://crossly.net): list once, sell on eBay, Poshmark, Mercari, Depop, Etsy and more
+- [Create a free Crossly account](https://crossly.net/register)
+- [All Crossly developer tools](https://github.com/crossly-dev)
+
 ## License
 
 [MIT](LICENSE)
